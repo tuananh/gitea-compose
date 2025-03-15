@@ -1,0 +1,48 @@
+services:
+  gitea:
+    image: gitea/gitea:latest
+    container_name: gitea
+    environment: &gitea-env
+      USER_UID: "1000"
+      USER_GID: "1000"
+      # Add default admin credentials
+      GITEA_ADMIN_USERNAME: admin
+      GITEA_ADMIN_PASSWORD: password
+      GITEA_ADMIN_EMAIL: admin@example.com
+      # Installation configuration
+      INSTALL_LOCK: "true"
+      DB_TYPE: sqlite3
+      DOMAIN: localhost
+      SSH_DOMAIN: localhost
+      HTTP_PORT: "3000"
+      ROOT_URL: http://localhost:3000/
+      DISABLE_REGISTRATION: "true"
+      REQUIRE_SIGNIN_VIEW: "true"
+    restart: always
+    volumes:
+      - gitea_data:/data
+    ports:
+      - "3000:3000"
+      - "222:22"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  gitea-init:
+    image: gitea/gitea:latest
+    user: "1000:1000" # gitea will complain if we run as root
+    volumes:
+      - ./init-gitea.sh:/init-gitea.sh
+      - gitea_data:/data
+    environment:
+      <<: *gitea-env
+      GITEA_HOST: gitea:3000
+    entrypoint: /bin/sh -c "chmod +x /init-gitea.sh && /init-gitea.sh"
+    depends_on:
+      gitea:
+        condition: service_healthy
+
+volumes:
+  gitea_data: 
